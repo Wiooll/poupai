@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useCallback } from 'reac
 import type { ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { APP_NAME } from '../constants/app';
+import Dexie from 'dexie';
 import { db } from '../services/db';
 import type {
   AppConfig,
@@ -19,7 +20,6 @@ import type {
   Goal,
   Loan,
   LoanStatus,
-  RecurrenceFrequency,
   RecurringTransaction,
   ThemeMode,
   Transaction,
@@ -27,10 +27,7 @@ import type {
 import {
   addDays,
   addMonths,
-  addWeeks,
-  addYears,
   format,
-  isAfter,
   parseISO,
   startOfDay,
   setDate,
@@ -38,6 +35,7 @@ import {
 import { v4 as uuid } from 'uuid';
 import { getDebtPaidTotal, getDebtStatus, roundMoney } from '../utils/debtCalculations';
 import { validateDebtInput, validateDebtPayment, type DebtInput } from '../utils/debtValidation';
+import { getDueOccurrenceDates } from '../utils/recurrence';
 
 export const DEBT_PAYMENT_CATEGORY = 'Pagamento de Dívida';
 
@@ -86,6 +84,7 @@ interface FinanceContextType {
   updateRecurringTransaction: (id: string, r: Partial<RecurringTransaction>) => Promise<void>;
   deleteRecurringTransaction: (id: string) => Promise<void>;
   toggleRecurringTransaction: (id: string, active: boolean) => Promise<void>;
+  cancelRecurringTransaction: (id: string) => Promise<void>;
 
   upsertCategoryBudget: (categoryId: string, monthlyLimit: number) => Promise<void>;
   deleteCategoryBudget: (id: string) => Promise<void>;
@@ -132,13 +131,6 @@ const defaultCategories: Categoria[] = [
 ];
 
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
-
-const nextDateByFrequency = (date: Date, frequency: RecurrenceFrequency) => {
-  if (frequency === 'diaria') return addDays(date, 1);
-  if (frequency === 'semanal') return addWeeks(date, 1);
-  if (frequency === 'mensal') return addMonths(date, 1);
-  return addYears(date, 1);
-};
 
 const createRecurringTransactionId = (ruleId: string, date: string) => {
   const compactDate = date.replace(/-/g, '');
@@ -301,48 +293,53 @@ export const FinanceProvider = ({ children }: { children: ReactNode }) => {
       const today = startOfDay(new Date());
       const existingIds = new Set(transactionsIdSet);
       const newTransactions: Transaction[] = [];
+      const cursorUpdates: { id: string; generatedUntil: string }[] = [];
 
       for (const rule of recurringTransactions) {
-        if (!rule.active) continue;
+        if (!rule.active || rule.canceledAt) continue;
 
-        const start = startOfDay(parseISO(rule.startDate));
-        if (Number.isNaN(start.getTime())) continue;
+        const dueDates = getDueOccurrenceDates(rule, today);
+        if (dueDates.length === 0) continue;
 
-        const rawEnd = rule.endDate ? startOfDay(parseISO(rule.endDate)) : null;
-        if (rawEnd && Number.isNaN(rawEnd.getTime())) continue;
-
-        const endDate = rawEnd && isAfter(rawEnd, today) ? today : rawEnd || today;
-        if (isAfter(start, endDate)) continue;
-
-        let cursor = start;
-        while (!isAfter(cursor, endDate)) {
-          const txDate = format(cursor, 'yyyy-MM-dd');
+        for (const txDate of dueDates) {
           const txId = createRecurringTransactionId(rule.id, txDate);
+          if (existingIds.has(txId)) continue;
 
-          if (!existingIds.has(txId)) {
-            newTransactions.push({
-              id: txId,
-              data: txDate,
-              descricao: rule.descricao,
-              categoria: rule.categoria,
-              tipo: rule.tipo,
-              valor: Number(rule.valor),
-              formaPagamento: rule.formaPagamento,
-              recurringRuleId: rule.id,
-              generatedByRecurrence: true,
-            });
-            existingIds.add(txId);
-          }
-          cursor = nextDateByFrequency(cursor, rule.frequency);
+          newTransactions.push(stripUndefined({
+            id: txId,
+            data: txDate,
+            descricao: rule.descricao,
+            categoria: rule.categoria,
+            tipo: rule.tipo,
+            valor: Number(rule.valor),
+            formaPagamento: rule.formaPagamento,
+            contaId: rule.contaId,
+            cartaoId: rule.cartaoId,
+            recurringRuleId: rule.id,
+            generatedByRecurrence: true,
+          }));
+          existingIds.add(txId);
         }
+
+        cursorUpdates.push({ id: rule.id, generatedUntil: dueDates[dueDates.length - 1] });
       }
 
-      if (newTransactions.length > 0) {
-        await db.transactions.bulkAdd(newTransactions);
+      try {
+        if (newTransactions.length > 0) {
+          await db.transactions.bulkAdd(newTransactions);
+        }
+      } catch (error) {
+        // Chaves duplicadas (efeito executado em paralelo) não devem quebrar o app.
+        if (!(error instanceof Dexie.BulkError)) throw error;
+      }
+
+      // Avança o cursor das regras para não reprocessar o passado (nem o período pausado).
+      for (const { id, generatedUntil } of cursorUpdates) {
+        await db.recurringTransactions.update(id, { generatedUntil });
       }
     };
 
-    syncRecurringEntries();
+    void syncRecurringEntries();
   }, [recurringTransactions, transactionsIdSet]);
 
   const getSaldoConta = (contaId: string): number => {
@@ -524,10 +521,23 @@ export const FinanceProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const updateRecurringTransaction = async (id: string, r: Partial<RecurringTransaction>) => {
-    await db.recurringTransactions.update(id, stripUndefined({
+    const current = await db.recurringTransactions.get(id);
+    if (!current) return;
+
+    // Mudou o calendário da regra: reinicia o cursor para não recriar o passado.
+    const calendarChanged =
+      (r.startDate !== undefined && r.startDate !== current.startDate) ||
+      (r.frequency !== undefined && r.frequency !== current.frequency);
+    const today = format(new Date(), 'yyyy-MM-dd');
+
+    const patch: Partial<RecurringTransaction> = stripUndefined({
       ...r,
+      ...(calendarChanged ? { generatedUntil: today } : {}),
       updatedAt: new Date().toISOString(),
-    }));
+    });
+    // Data de fim limpa pelo usuário: undefined faz o Dexie remover o campo.
+    if ('endDate' in r && r.endDate === undefined) patch.endDate = undefined;
+    await db.recurringTransactions.update(id, patch);
   };
 
   const deleteRecurringTransaction = async (id: string) => {
@@ -535,7 +545,22 @@ export const FinanceProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const toggleRecurringTransaction = async (id: string, active: boolean) => {
-    await updateRecurringTransaction(id, { active });
+    const current = await db.recurringTransactions.get(id);
+    // Assinatura cancelada não pode ser retomada.
+    if (!current || current.canceledAt) return;
+
+    // Ao retomar, o cursor vai para hoje: o período pausado não gera lançamentos.
+    await updateRecurringTransaction(
+      id,
+      active ? { active, generatedUntil: format(new Date(), 'yyyy-MM-dd') } : { active },
+    );
+  };
+
+  const cancelRecurringTransaction = async (id: string) => {
+    await updateRecurringTransaction(id, {
+      active: false,
+      canceledAt: format(new Date(), 'yyyy-MM-dd'),
+    });
   };
 
   const upsertCategoryBudget = async (categoryId: string, monthlyLimit: number) => {
@@ -872,6 +897,7 @@ export const FinanceProvider = ({ children }: { children: ReactNode }) => {
         updateRecurringTransaction,
         deleteRecurringTransaction,
         toggleRecurringTransaction,
+        cancelRecurringTransaction,
         upsertCategoryBudget,
         deleteCategoryBudget,
         updateConfig,

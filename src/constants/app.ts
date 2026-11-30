@@ -2,4 +2,4 @@
 // e o arquivo `findash-backup.json` no Drive) mantêm o prefixo `findash` de propósito,
 // para não perder dados nem backups já existentes.
 export const APP_NAME = 'PoupAi';
-export const APP_VERSION = '4.12.0';
+export const APP_VERSION = '4.13.0';

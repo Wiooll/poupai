@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { APP_NAME } from '../constants/app';
 import { useFinance } from '../context/FinanceContext';
-import type { Transaction, TransactionType, PaymentMethod } from '../types';
+import type { Transaction, TransactionType, PaymentMethod, RecurrenceFrequency } from '../types';
+import { RECURRENCE_FREQUENCY_LABELS } from '../utils/recurrence';
 import {
   Plus,
   Edit2,
@@ -16,6 +17,7 @@ import {
   FileSpreadsheet,
   FileText,
   Camera,
+  Repeat,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import {
@@ -40,6 +42,9 @@ const PAYMENT_METHODS: PaymentMethod[] = ['Dinheiro', 'Cartão de crédito', 'D�
 const emptyAddForm = (categories: { nome: string }[]): Partial<Transaction> & {
   parcelado: boolean;
   numParcelas: number;
+  recorrente: boolean;
+  frequencia: RecurrenceFrequency;
+  dataFim: string;
 } => ({
   data: new Date().toISOString().split('T')[0],
   tipo: 'despesa',
@@ -51,10 +56,18 @@ const emptyAddForm = (categories: { nome: string }[]): Partial<Transaction> & {
   cartaoId: '',
   parcelado: false,
   numParcelas: 2,
+  recorrente: false,
+  frequencia: 'mensal',
+  dataFim: '',
 });
 
 const getValidationError = (
-  form: Partial<Transaction> & { parcelado?: boolean; numParcelas?: number },
+  form: Partial<Transaction> & {
+    parcelado?: boolean;
+    numParcelas?: number;
+    recorrente?: boolean;
+    dataFim?: string;
+  },
   hasContas: boolean,
   hasCartoes: boolean,
 ) => {
@@ -90,6 +103,16 @@ const getValidationError = (
     return 'Número de parcelas inválido. Use entre 2 e 48.';
   }
 
+  if (form.recorrente && form.dataFim) {
+    const fim = parseISO(form.dataFim);
+    if (Number.isNaN(fim.getTime())) {
+      return 'Informe uma data de fim válida para a recorrência.';
+    }
+    if (form.data && form.dataFim < form.data) {
+      return 'A data de fim da recorrência não pode ser anterior à data da transação.';
+    }
+  }
+
   return '';
 };
 
@@ -108,6 +131,7 @@ export const TransactionsTable = () => {
     cartoesCredito,
     addTransaction,
     addParcelado,
+    addRecurringTransaction,
     updateTransaction,
     deleteTransaction,
   } = useFinance();
@@ -211,7 +235,22 @@ export const TransactionsTable = () => {
     };
 
     try {
-      if (addForm.parcelado && addForm.numParcelas && addForm.numParcelas >= 2) {
+      if (addForm.recorrente) {
+        // A regra gera os lançamentos (inclusive o primeiro) via sincronização, sem duplicar.
+        await addRecurringTransaction({
+          descricao: base.descricao,
+          categoria: base.categoria,
+          tipo: base.tipo,
+          valor: base.valor,
+          formaPagamento: base.formaPagamento,
+          frequency: addForm.frequencia,
+          startDate: base.data,
+          active: true,
+          ...(addForm.dataFim ? { endDate: addForm.dataFim } : {}),
+          ...(base.contaId ? { contaId: base.contaId } : {}),
+          ...(base.cartaoId ? { cartaoId: base.cartaoId } : {}),
+        });
+      } else if (addForm.parcelado && addForm.numParcelas && addForm.numParcelas >= 2) {
         await addParcelado(base, addForm.numParcelas);
       } else {
         await addTransaction(base);
@@ -516,7 +555,13 @@ export const TransactionsTable = () => {
                         <input
                           type="checkbox"
                           checked={addForm.parcelado}
-                          onChange={(e) => setAddForm({ ...addForm, parcelado: e.target.checked })}
+                          onChange={(e) =>
+                            setAddForm({
+                              ...addForm,
+                              parcelado: e.target.checked,
+                              recorrente: e.target.checked ? false : addForm.recorrente,
+                            })
+                          }
                           className="rounded"
                         />
                         <Layers size={11} />
@@ -538,6 +583,48 @@ export const TransactionsTable = () => {
                           </span>
                         )}
                       </label>
+                      {/* Recorrência (assinaturas, salário etc.) */}
+                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={addForm.recorrente}
+                          onChange={(e) =>
+                            setAddForm({
+                              ...addForm,
+                              recorrente: e.target.checked,
+                              parcelado: e.target.checked ? false : addForm.parcelado,
+                            })
+                          }
+                          className="rounded"
+                        />
+                        <Repeat size={11} />
+                        Recorrente
+                      </label>
+                      {addForm.recorrente && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          <select
+                            aria-label="Frequência da recorrência"
+                            value={addForm.frequencia}
+                            onChange={(e) =>
+                              setAddForm({ ...addForm, frequencia: e.target.value as RecurrenceFrequency })
+                            }
+                            className="border border-input rounded px-1 py-0.5 text-xs bg-background focus:ring-1 focus:ring-ring"
+                          >
+                            {Object.entries(RECURRENCE_FREQUENCY_LABELS).map(([value, label]) => (
+                              <option key={value} value={value}>{label}</option>
+                            ))}
+                          </select>
+                          até
+                          <input
+                            type="date"
+                            aria-label="Data de fim da recorrência (opcional)"
+                            value={addForm.dataFim}
+                            onChange={(e) => setAddForm({ ...addForm, dataFim: e.target.value })}
+                            className="border border-input rounded px-1 py-0.5 text-xs bg-background focus:ring-1 focus:ring-ring"
+                          />
+                          <span>(opcional)</span>
+                        </div>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3">
@@ -748,6 +835,15 @@ export const TransactionsTable = () => {
                           {t.totalParcelas && (
                             <span className="ml-1.5 text-xs bg-primary/10 text-primary rounded px-1.5 py-0.5 font-mono">
                               {t.parcelaAtual}/{t.totalParcelas}
+                            </span>
+                          )}
+                          {t.generatedByRecurrence && (
+                            <span
+                              className="ml-1.5 inline-flex items-center align-middle text-primary"
+                              title="Lançamento recorrente"
+                              aria-label="Lançamento recorrente"
+                            >
+                              <Repeat size={12} />
                             </span>
                           )}
                           {t.tipo === 'transferencia' && (

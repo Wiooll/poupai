@@ -1,6 +1,6 @@
 # PoupAi | Seu Dashboard Financeiro
 
-> Versão atual: **4.12.0** (nova aba **Dívidas**). Anterior: 4.11.2 (novo favicon: cartão de crédito 3D em `public/favicon.png`); 4.11.1 (correção: nova transação não exige mais conta/cartão quando nenhum está cadastrado). O app foi renomeado de FinDash para PoupAi. Por compatibilidade com dados e backups já existentes, os identificadores internos continuam com o prefixo `findash` (banco `FinDashDB`, chaves `findash_*`/`findash:*` do navegador e o arquivo `findash-backup.json` no Google Drive). Backups antigos continuam sendo restaurados normalmente.
+> Versão atual: **4.13.0** (**assinaturas e transações recorrentes**). Anterior: 4.12.0 (nova aba **Dívidas**); 4.11.2 (novo favicon: cartão de crédito 3D em `public/favicon.png`); 4.11.1 (correção: nova transação não exige mais conta/cartão quando nenhum está cadastrado). O app foi renomeado de FinDash para PoupAi. Por compatibilidade com dados e backups já existentes, os identificadores internos continuam com o prefixo `findash` (banco `FinDashDB`, chaves `findash_*`/`findash:*` do navegador e o arquivo `findash-backup.json` no Google Drive). Backups antigos continuam sendo restaurados normalmente.
 
 O **PoupAi** é um dashboard moderno, interativo e responsivo para controle de despesas e finanças pessoais.
 
@@ -111,6 +111,17 @@ Como funciona:
 Arquivos principais: `src/services/driveBackupService.ts`, `src/services/localChangeTracker.ts`, `src/utils/backupConflict.ts`, `src/context/DriveSyncContext.tsx` e `src/components/DriveSyncCard.tsx`.
 
 ## Atualizações recentes
+
+### Sprint 4.13.0 - Assinaturas e transações recorrentes
+
+- Nova opção **Recorrente** no formulário de nova transação (despesas e receitas), com frequência diária, semanal, mensal ou anual e data de fim opcional. É exclusiva com **Parcelado**.
+- A regra guarda a conta ou o cartão escolhido: as cobranças geradas entram no saldo da conta ou na fatura do cartão.
+- Pausar e retomar não gera cobranças para o período pausado (cursor `generatedUntil`). Cancelar grava `canceledAt` e mantém o histórico.
+- Editar uma regra vale apenas para as próximas cobranças. Alterar início ou frequência reinicia o cursor para hoje.
+- Datas calculadas a partir do início (um mensal em 31/01 gera 28/02, 31/03...), sem deriva do dia.
+- Nova seção **Assinaturas e recorrências** em Gestão, com total mensal estimado de gastos e de receitas, próxima cobrança e ações de pausar, retomar e cancelar.
+- Lançamentos gerados por recorrência exibem um ícone na lista de transações.
+- Regras antigas continuam válidas (sem os campos novos, o sync usa a data de início). Lógica em `src/utils/recurrence.ts`, com testes.
 
 ### Sprint 4.12.0 - Controle de Dívidas
 

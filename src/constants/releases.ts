@@ -7,6 +7,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '4.13.0',
+    date: '2026-11-30',
+    highlights: [
+      'Marque uma transação como Recorrente para registrar assinaturas e outros gastos fixos.',
+      'Nova seção Assinaturas em Gestão, com total mensal, pausa e cancelamento.',
+      'Assinaturas no cartão de crédito agora entram na fatura automaticamente.',
+    ],
+    details: [
+      'A opção Recorrente aceita despesas e receitas, com frequência diária, semanal, mensal ou anual e data de fim opcional.',
+      'Ao pausar e retomar uma assinatura, o período pausado não gera cobranças.',
+      'Cancelar uma assinatura mantém os lançamentos já gerados. Alterar o valor vale apenas para as próximas cobranças.',
+      'Lançamentos recorrentes aparecem com o ícone de recorrência na lista de transações.',
+    ],
+  },
+  {
     version: '4.12.0',
     date: '2026-11-13',
     highlights: [

@@ -8,6 +8,7 @@ import { listAvailableModels, testAIConnection } from '../services/aiAssistantSe
 import type { AIModelOption } from '../services/aiAssistantService';
 import type { FinanceBackupSnapshot, AppConfig } from '../types';
 import { DriveSyncCard } from './DriveSyncCard';
+import { Subscriptions } from './Subscriptions';
 
 const SUPPORT_EMAIL = 'suporte.listae@gmail.com';
 
@@ -91,6 +92,8 @@ export function Management() {
           Centralize aqui os novos recursos de suporte, políticas e backup da aplicação.
         </p>
       </section>
+
+      <Subscriptions />
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <article className="bg-card border border-border rounded-2xl p-5">

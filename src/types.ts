@@ -46,6 +46,10 @@ export interface RecurringTransaction {
   startDate: string; // YYYY-MM-DD
   endDate?: string; // YYYY-MM-DD
   active: boolean;
+  contaId?: string;
+  cartaoId?: string;
+  generatedUntil?: string; // YYYY-MM-DD: última data já processada pelo sync
+  canceledAt?: string; // YYYY-MM-DD: assinatura cancelada (irreversível)
   createdAt: string;
   updatedAt: string;
 }
