@@ -115,6 +115,7 @@ Arquivos principais: `src/services/driveBackupService.ts`, `src/services/localCh
 ### Sprint 4.13.0 - Assinaturas e transações recorrentes
 
 - Nova opção **Recorrente** no formulário de nova transação (despesas e receitas), com frequência diária, semanal, mensal ou anual e data de fim opcional. É exclusiva com **Parcelado**.
+- Lançamentos já existentes também podem virar recorrentes: ação **Tornar recorrente** na linha da transação (indisponível para transferências, parcelas e lançamentos já recorrentes). O lançamento original é mantido e as próximas cobranças são geradas a partir da data dele.
 - A regra guarda a conta ou o cartão escolhido: as cobranças geradas entram no saldo da conta ou na fatura do cartão.
 - Pausar e retomar não gera cobranças para o período pausado (cursor `generatedUntil`). Cancelar grava `canceledAt` e mantém o histórico.
 - Editar uma regra vale apenas para as próximas cobranças. Alterar início ou frequência reinicia o cursor para hoje.

@@ -19,6 +19,25 @@ O sistema SHALL oferecer, no formulário de nova transação, a opção "Recorre
 - **WHEN** o usuário marca uma receita (como salário) como recorrente
 - **THEN** o sistema cria a regra com tipo receita
 
+### Requirement: Transformar um lançamento existente em recorrente
+O sistema SHALL permitir transformar um lançamento já salvo em recorrente, escolhendo a frequência e uma data de fim opcional. O lançamento original SHALL ser mantido e vinculado à nova regra, e a regra SHALL herdar descrição, categoria, tipo, valor, forma de pagamento e conta ou cartão do lançamento. A ação SHALL NOT estar disponível para transferências, compras parceladas e lançamentos que já sejam recorrentes.
+
+#### Scenario: Converter um lançamento
+- **WHEN** o usuário escolhe "Tornar recorrente" em um lançamento de 10/05, com frequência mensal
+- **THEN** o lançamento de 10/05 é mantido sem duplicidade e as próximas cobranças são geradas a partir de 10/06
+
+#### Scenario: Lançamento no cartão
+- **WHEN** o lançamento convertido pertence a um cartão de crédito
+- **THEN** as cobranças geradas herdam o mesmo cartão e entram nas faturas correspondentes
+
+#### Scenario: Lançamento não elegível
+- **WHEN** o lançamento é uma transferência, uma parcela ou já é recorrente
+- **THEN** a ação "Tornar recorrente" não é exibida
+
+#### Scenario: Data de fim anterior ao lançamento
+- **WHEN** o usuário informa uma data de fim anterior à data do lançamento
+- **THEN** o sistema exibe uma mensagem de erro em português e não converte
+
 ### Requirement: Geração de lançamentos com conta e cartão
 O sistema SHALL gerar um lançamento para cada ocorrência vencida (data menor ou igual a hoje) e SHALL copiar `contaId` ou `cartaoId` da regra para o lançamento gerado, de modo que ele entre no saldo da conta ou na fatura do cartão.
 

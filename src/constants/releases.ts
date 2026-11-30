@@ -19,6 +19,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Ao pausar e retomar uma assinatura, o período pausado não gera cobranças.',
       'Cancelar uma assinatura mantém os lançamentos já gerados. Alterar o valor vale apenas para as próximas cobranças.',
       'Lançamentos recorrentes aparecem com o ícone de recorrência na lista de transações.',
+      'Na lista de transações, use o botão Tornar recorrente para transformar um lançamento existente em assinatura. O lançamento original é mantido.',
     ],
   },
   {

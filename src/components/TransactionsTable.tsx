@@ -132,6 +132,7 @@ export const TransactionsTable = () => {
     addTransaction,
     addParcelado,
     addRecurringTransaction,
+    convertTransactionToRecurring,
     updateTransaction,
     deleteTransaction,
   } = useFinance();
@@ -148,6 +149,9 @@ export const TransactionsTable = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [addForm, setAddForm] = useState(emptyAddForm(categories));
   const [formError, setFormError] = useState('');
+  const [convertingTx, setConvertingTx] = useState<Transaction | null>(null);
+  const [convertFrequency, setConvertFrequency] = useState<RecurrenceFrequency>('mensal');
+  const [convertEndDate, setConvertEndDate] = useState('');
   const [importFeedback, setImportFeedback] = useState('');
   const [receiptFeedback, setReceiptFeedback] = useState('');
   const [exportMode, setExportMode] = useState<ExportMode>('detalhado');
@@ -261,6 +265,31 @@ export const TransactionsTable = () => {
       setFormError('');
     } catch {
       setFormError(genericSaveError);
+    }
+  };
+
+  const handleConvertOpen = (t: Transaction) => {
+    setConvertingTx(t);
+    setConvertFrequency('mensal');
+    setConvertEndDate('');
+    setFormError('');
+  };
+
+  const handleConvertConfirm = async () => {
+    if (!convertingTx) return;
+    if (convertEndDate && convertEndDate < convertingTx.data) {
+      setFormError('A data de fim da recorrência não pode ser anterior à data da transação.');
+      return;
+    }
+    try {
+      await convertTransactionToRecurring(convertingTx.id, {
+        frequency: convertFrequency,
+        ...(convertEndDate ? { endDate: convertEndDate } : {}),
+      });
+      setConvertingTx(null);
+      setFormError('');
+    } catch {
+      setFormError('Não foi possível tornar este lançamento recorrente.');
     }
   };
 
@@ -897,6 +926,16 @@ export const TransactionsTable = () => {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                            {t.tipo !== 'transferencia' && !t.parcelaGrupoId && !t.recurringRuleId && (
+                              <button
+                                onClick={() => handleConvertOpen(t)}
+                                className="p-1.5 text-muted-foreground hover:text-info hover:bg-info/10 rounded-md transition-colors"
+                                title="Tornar recorrente"
+                                aria-label="Tornar recorrente"
+                              >
+                                <Repeat size={16} />
+                              </button>
+                            )}
                             <button
                               onClick={() => handleEditClick(t)}
                               className="p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-md transition-colors"
@@ -922,6 +961,67 @@ export const TransactionsTable = () => {
           </table>
         </div>
       </div>
+
+      {convertingTx && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="convert-recurring-title"
+        >
+          <div className="w-full max-w-sm bg-card border border-border rounded-2xl p-5 space-y-4 shadow-lg">
+            <h3 id="convert-recurring-title" className="font-semibold flex items-center gap-2">
+              <Repeat size={16} className="text-primary" /> Tornar recorrente
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              &quot;{convertingTx.descricao}&quot; será mantido e as próximas cobranças serão geradas a partir de{' '}
+              {(() => {
+                try { return format(parseISO(convertingTx.data), 'dd/MM/yyyy'); }
+                catch { return convertingTx.data; }
+              })()}.
+            </p>
+            <div className="space-y-3 text-sm">
+              <label className="flex flex-col gap-1">
+                Frequência
+                <select
+                  value={convertFrequency}
+                  onChange={(e) => setConvertFrequency(e.target.value as RecurrenceFrequency)}
+                  className="w-full bg-background border border-input rounded-md px-2 py-1.5 text-sm"
+                >
+                  {Object.entries(RECURRENCE_FREQUENCY_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                Data de fim (opcional)
+                <input
+                  type="date"
+                  value={convertEndDate}
+                  onChange={(e) => setConvertEndDate(e.target.value)}
+                  className="w-full bg-background border border-input rounded-md px-2 py-1.5 text-sm"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConvertingTx(null)}
+                className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-secondary transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConvertConfirm()}
+                className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity"
+              >
+                Tornar recorrente
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

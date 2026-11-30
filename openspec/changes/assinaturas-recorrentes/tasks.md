@@ -20,6 +20,8 @@
 - [x] 3.3 Validar data de fim anterior ao início, com mensagem em pt-br
 - [x] 3.4 Ao salvar com "Recorrente", chamar `addRecurringTransaction` (com conta/cartão conforme a forma de pagamento) sem criar lançamento avulso
 - [x] 3.5 Exibir o ícone de recorrência nos lançamentos com `generatedByRecurrence`
+- [x] 3.6 Adicionar `convertTransactionToRecurring` ao contexto (mantém o lançamento, vincula à regra, cursor na data dele)
+- [x] 3.7 Adicionar ação "Tornar recorrente" na linha da tabela, com diálogo de frequência e data de fim, oculta para transferências, parcelas e lançamentos já recorrentes
 
 ## 4. Visão de assinaturas
 

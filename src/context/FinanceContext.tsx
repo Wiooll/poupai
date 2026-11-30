@@ -20,6 +20,7 @@ import type {
   Goal,
   Loan,
   LoanStatus,
+  RecurrenceFrequency,
   RecurringTransaction,
   ThemeMode,
   Transaction,
@@ -85,6 +86,10 @@ interface FinanceContextType {
   deleteRecurringTransaction: (id: string) => Promise<void>;
   toggleRecurringTransaction: (id: string, active: boolean) => Promise<void>;
   cancelRecurringTransaction: (id: string) => Promise<void>;
+  convertTransactionToRecurring: (
+    transactionId: string,
+    options: { frequency: RecurrenceFrequency; endDate?: string },
+  ) => Promise<void>;
 
   upsertCategoryBudget: (categoryId: string, monthlyLimit: number) => Promise<void>;
   deleteCategoryBudget: (id: string) => Promise<void>;
@@ -556,6 +561,46 @@ export const FinanceProvider = ({ children }: { children: ReactNode }) => {
     );
   };
 
+  // Transforma um lançamento existente em recorrente. O lançamento original é mantido e
+  // vinculado à nova regra; o cursor começa na data dele, então a primeira cobrança não duplica.
+  const convertTransactionToRecurring = async (
+    transactionId: string,
+    options: { frequency: RecurrenceFrequency; endDate?: string },
+  ) => {
+    await db.transaction('rw', db.transactions, db.recurringTransactions, async () => {
+      const tx = await db.transactions.get(transactionId);
+      if (!tx) throw new Error('Lançamento não encontrado.');
+      if (tx.tipo === 'transferencia') throw new Error('Transferências não podem ser recorrentes.');
+      if (tx.parcelaGrupoId) throw new Error('Compras parceladas não podem ser recorrentes.');
+      if (tx.recurringRuleId) throw new Error('Este lançamento já é recorrente.');
+      if (options.endDate && options.endDate < tx.data) {
+        throw new Error('A data de fim não pode ser anterior à data do lançamento.');
+      }
+
+      const now = new Date().toISOString();
+      const rule: RecurringTransaction = stripUndefined({
+        id: uuid(),
+        descricao: tx.descricao,
+        categoria: tx.categoria,
+        tipo: tx.tipo,
+        valor: Number(tx.valor),
+        formaPagamento: tx.formaPagamento,
+        frequency: options.frequency,
+        startDate: tx.data,
+        endDate: options.endDate || undefined,
+        active: true,
+        contaId: tx.contaId,
+        cartaoId: tx.cartaoId,
+        generatedUntil: tx.data,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      await db.recurringTransactions.add(rule);
+      await db.transactions.update(tx.id, { recurringRuleId: rule.id, generatedByRecurrence: true });
+    });
+  };
+
   const cancelRecurringTransaction = async (id: string) => {
     await updateRecurringTransaction(id, {
       active: false,
@@ -898,6 +943,7 @@ export const FinanceProvider = ({ children }: { children: ReactNode }) => {
         deleteRecurringTransaction,
         toggleRecurringTransaction,
         cancelRecurringTransaction,
+        convertTransactionToRecurring,
         upsertCategoryBudget,
         deleteCategoryBudget,
         updateConfig,
