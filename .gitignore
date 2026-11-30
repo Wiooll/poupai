@@ -31,3 +31,6 @@ dist-ssr
 # Agent
 .agent
 vecteezy_3d-credit-card-illustration_17339122.png
+
+# Arquivos temporários
+*.tmp.*
