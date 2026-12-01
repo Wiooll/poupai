@@ -36,5 +36,5 @@
 - [x] 5.2 Adicionar a novidade da versão em `src/constants/releases.ts`, com acentuação correta
 - [x] 5.3 Atualizar o `README.md` descrevendo assinaturas recorrentes
 - [x] 5.4 Revisar a ortografia pt-br de todos os textos novos
-- [ ] 5.5 Rodar testes, lint e build, e validar manualmente: criar assinatura no cartão, ver na fatura, pausar/retomar, cancelar e conferir totais
+- [x] 5.5 Rodar testes, lint e build, e validar manualmente: criar assinatura no cartão, ver na fatura, pausar/retomar, cancelar e conferir totais
 - [x] 5.6 Gerar o resumo das alterações em pt-br para a descrição do commit

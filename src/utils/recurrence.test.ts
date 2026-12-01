@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { getDueOccurrenceDates, getNextOccurrence, toMonthlyAmount } from './recurrence';
+import {
+  buildRecurringEditPatch,
+  getDueOccurrenceDates,
+  getNextOccurrence,
+  toMonthlyAmount,
+  validateRecurringEdit,
+  type RecurringEditForm,
+} from './recurrence';
 
 const today = (iso: string) => new Date(`${iso}T12:00:00`);
 
@@ -98,5 +105,99 @@ describe('toMonthlyAmount', () => {
     expect(toMonthlyAmount({ frequency: 'anual', valor: 120 })).toBe(10);
     expect(toMonthlyAmount({ frequency: 'semanal', valor: 12 })).toBe(52);
     expect(toMonthlyAmount({ frequency: 'diaria', valor: 12 })).toBeCloseTo(365, 5);
+  });
+});
+
+describe('validateRecurringEdit', () => {
+  const base: RecurringEditForm = {
+    descricao: 'Netflix',
+    valor: 35,
+    categoria: 'Lazer',
+    formaPagamento: 'PIX',
+    contaId: 'c1',
+  };
+  const both = { hasContas: true, hasCartoes: true };
+  const start = '2025-01-10';
+
+  it('aceita um formulário válido', () => {
+    expect(validateRecurringEdit(base, start, both)).toBe('');
+  });
+
+  it('rejeita descrição curta', () => {
+    expect(validateRecurringEdit({ ...base, descricao: ' a ' }, start, both)).toMatch(/descrição/);
+  });
+
+  it('rejeita valor vazio, zero, negativo e não numérico', () => {
+    for (const valor of ['', 0, -5, 'abc']) {
+      expect(validateRecurringEdit({ ...base, valor }, start, both)).toMatch(/valor/);
+    }
+  });
+
+  it('exige categoria e forma de pagamento', () => {
+    expect(validateRecurringEdit({ ...base, categoria: '' }, start, both)).toMatch(/categoria/);
+    expect(validateRecurringEdit({ ...base, formaPagamento: '' }, start, both)).toMatch(/forma de pagamento/);
+  });
+
+  it('exige cartão quando a forma é cartão de crédito e há cartões', () => {
+    const form: RecurringEditForm = { ...base, formaPagamento: 'Cartão de crédito', contaId: undefined };
+    expect(validateRecurringEdit(form, start, both)).toMatch(/cartão/);
+    expect(validateRecurringEdit({ ...form, cartaoId: 'k1' }, start, both)).toBe('');
+    expect(validateRecurringEdit(form, start, { hasContas: true, hasCartoes: false })).toBe('');
+  });
+
+  it('exige conta nos demais casos quando há contas', () => {
+    const form: RecurringEditForm = { ...base, contaId: undefined };
+    expect(validateRecurringEdit(form, start, both)).toMatch(/conta/);
+    expect(validateRecurringEdit(form, start, { hasContas: false, hasCartoes: true })).toBe('');
+  });
+
+  it('valida a data de fim', () => {
+    expect(validateRecurringEdit({ ...base, endDate: '2025-01-09' }, start, both)).toMatch(/anterior/);
+    expect(validateRecurringEdit({ ...base, endDate: 'invalida' }, start, both)).toMatch(/válida/);
+    expect(validateRecurringEdit({ ...base, endDate: '2025-01-10' }, start, both)).toBe('');
+    expect(validateRecurringEdit({ ...base, endDate: '' }, start, both)).toBe('');
+  });
+});
+
+describe('buildRecurringEditPatch', () => {
+  it('troca de conta para cartão removendo o contaId', () => {
+    const patch = buildRecurringEditPatch({
+      descricao: 'Netflix',
+      valor: '35',
+      categoria: 'Lazer',
+      formaPagamento: 'Cartão de crédito',
+      contaId: 'c1',
+      cartaoId: 'k1',
+    });
+    expect(patch.cartaoId).toBe('k1');
+    expect(patch.contaId).toBeUndefined();
+    expect(patch.valor).toBe(35);
+  });
+
+  it('troca de cartão para conta removendo o cartaoId', () => {
+    const patch = buildRecurringEditPatch({
+      descricao: ' Netflix ',
+      valor: 35,
+      categoria: 'Lazer',
+      formaPagamento: 'PIX',
+      contaId: 'c1',
+      cartaoId: 'k1',
+    });
+    expect(patch.contaId).toBe('c1');
+    expect(patch.cartaoId).toBeUndefined();
+    expect(patch.descricao).toBe('Netflix');
+  });
+
+  it('limpa a data de fim vazia e não envia início nem frequência', () => {
+    const patch = buildRecurringEditPatch({
+      descricao: 'Netflix',
+      valor: 35,
+      categoria: 'Lazer',
+      formaPagamento: 'PIX',
+      endDate: '',
+    });
+    expect(patch.endDate).toBeUndefined();
+    expect('startDate' in patch).toBe(false);
+    expect('frequency' in patch).toBe(false);
   });
 });

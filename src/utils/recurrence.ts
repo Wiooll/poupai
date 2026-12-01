@@ -1,5 +1,5 @@
 import { addDays, addMonths, addWeeks, addYears, format, isAfter, parseISO, startOfDay } from 'date-fns';
-import type { RecurrenceFrequency, RecurringTransaction } from '../types';
+import type { PaymentMethod, RecurrenceFrequency, RecurringTransaction } from '../types';
 
 type RecurrenceRule = Pick<
   RecurringTransaction,
@@ -66,6 +66,73 @@ export const getNextOccurrence = (rule: RecurrenceRule, today: Date): string | n
     if (rawEnd && isAfter(occurrence, rawEnd)) return null;
     if (isAfter(occurrence, base)) return format(occurrence, DATE_FORMAT);
   }
+};
+
+export interface RecurringEditForm {
+  descricao: string;
+  valor: number | string;
+  categoria: string;
+  formaPagamento: PaymentMethod | '';
+  contaId?: string;
+  cartaoId?: string;
+  endDate?: string;
+}
+
+/** Valida o formulário de edição de uma assinatura. Retorna a mensagem de erro ou string vazia. */
+export const validateRecurringEdit = (
+  form: RecurringEditForm,
+  startDate: string,
+  options: { hasContas: boolean; hasCartoes: boolean },
+): string => {
+  if (!form.descricao || form.descricao.trim().length < 2) {
+    return 'Informe uma descrição com pelo menos 2 caracteres.';
+  }
+  if (!form.categoria) {
+    return 'Selecione uma categoria.';
+  }
+  if (!form.formaPagamento) {
+    return 'Selecione uma forma de pagamento.';
+  }
+  const valor = Number(form.valor);
+  if (form.valor === '' || !Number.isFinite(valor) || valor <= 0) {
+    return 'Informe um valor numérico maior que zero.';
+  }
+
+  const isCartao = form.formaPagamento === 'Cartão de crédito';
+  if (isCartao && options.hasCartoes && !form.cartaoId) {
+    return 'Selecione o cartão de crédito para esta assinatura.';
+  }
+  if (!isCartao && options.hasContas && !form.contaId) {
+    return 'Selecione a conta para esta assinatura.';
+  }
+
+  if (form.endDate) {
+    if (!parseDay(form.endDate)) {
+      return 'Informe uma data de fim válida para a recorrência.';
+    }
+    if (form.endDate < startDate) {
+      return 'A data de fim da recorrência não pode ser anterior à data de início.';
+    }
+  }
+
+  return '';
+};
+
+/**
+ * Monta o patch da edição. Grava só o cartão para "Cartão de crédito" e só a conta nos demais casos;
+ * o campo oposto vai como undefined para ser removido da regra.
+ */
+export const buildRecurringEditPatch = (form: RecurringEditForm): Partial<RecurringTransaction> => {
+  const isCartao = form.formaPagamento === 'Cartão de crédito';
+  return {
+    descricao: form.descricao.trim(),
+    valor: Number(form.valor),
+    categoria: form.categoria,
+    formaPagamento: form.formaPagamento as PaymentMethod,
+    cartaoId: isCartao && form.cartaoId ? form.cartaoId : undefined,
+    contaId: !isCartao && form.contaId ? form.contaId : undefined,
+    endDate: form.endDate || undefined,
+  };
 };
 
 /** Valor estimado por mês, conforme a frequência. */

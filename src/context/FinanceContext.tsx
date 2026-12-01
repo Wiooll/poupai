@@ -540,8 +540,10 @@ export const FinanceProvider = ({ children }: { children: ReactNode }) => {
       ...(calendarChanged ? { generatedUntil: today } : {}),
       updatedAt: new Date().toISOString(),
     });
-    // Data de fim limpa pelo usuário: undefined faz o Dexie remover o campo.
+    // Campos limpos pelo usuário: undefined faz o Dexie remover o campo.
     if ('endDate' in r && r.endDate === undefined) patch.endDate = undefined;
+    if ('contaId' in r && r.contaId === undefined) patch.contaId = undefined;
+    if ('cartaoId' in r && r.cartaoId === undefined) patch.cartaoId = undefined;
     await db.recurringTransactions.update(id, patch);
   };
 

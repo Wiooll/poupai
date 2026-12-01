@@ -7,6 +7,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '4.14.0',
+    date: '2026-11-30',
+    highlights: [
+      'Agora você pode editar uma assinatura recorrente, em Gestão, sem precisar cancelar e criar outra.',
+      'É possível alterar descrição, valor, categoria, forma de pagamento, conta ou cartão e data de fim.',
+    ],
+    details: [
+      'A alteração vale a partir da próxima cobrança. Os lançamentos já gerados não mudam.',
+      'Tipo, frequência e data de início não podem ser alterados. Para mudar o calendário, cancele a assinatura e crie outra.',
+      'Assinaturas canceladas não podem ser editadas.',
+    ],
+  },
+  {
     version: '4.13.0',
     date: '2026-11-30',
     highlights: [

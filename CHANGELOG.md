@@ -1,3 +1,14 @@
+## [4.14.0] - 2026-11-30
+
+### Adicionado
+- Botão **Editar** nas assinaturas ativas ou pausadas (Gestão), com modal para descrição, valor, categoria, forma de pagamento, conta ou cartão e data de fim.
+- Funções puras `validateRecurringEdit` e `buildRecurringEditPatch` em `src/utils/recurrence.ts`, com testes.
+
+### Alterado
+- A edição vale apenas para as próximas cobranças; tipo, frequência e início ficam somente para leitura e o cursor `generatedUntil` não é reiniciado.
+- `updateRecurringTransaction` passa a remover `contaId` e `cartaoId` quando recebem `undefined`.
+- Versão da aplicação atualizada para `4.14.0`.
+
 ## [4.12.0] - 2026-11-13
 
 ### Adicionado

@@ -1,6 +1,6 @@
 # PoupAi | Seu Dashboard Financeiro
 
-> Versão atual: **4.13.0** (**assinaturas e transações recorrentes**). Anterior: 4.12.0 (nova aba **Dívidas**); 4.11.2 (novo favicon: cartão de crédito 3D em `public/favicon.png`); 4.11.1 (correção: nova transação não exige mais conta/cartão quando nenhum está cadastrado). O app foi renomeado de FinDash para PoupAi. Por compatibilidade com dados e backups já existentes, os identificadores internos continuam com o prefixo `findash` (banco `FinDashDB`, chaves `findash_*`/`findash:*` do navegador e o arquivo `findash-backup.json` no Google Drive). Backups antigos continuam sendo restaurados normalmente.
+> Versão atual: **4.14.0** (**edição de assinaturas recorrentes**). Anterior: 4.13.0 (assinaturas e transações recorrentes); 4.12.0 (nova aba **Dívidas**); 4.11.2 (novo favicon: cartão de crédito 3D em `public/favicon.png`); 4.11.1 (correção: nova transação não exige mais conta/cartão quando nenhum está cadastrado). O app foi renomeado de FinDash para PoupAi. Por compatibilidade com dados e backups já existentes, os identificadores internos continuam com o prefixo `findash` (banco `FinDashDB`, chaves `findash_*`/`findash:*` do navegador e o arquivo `findash-backup.json` no Google Drive). Backups antigos continuam sendo restaurados normalmente.
 
 O **PoupAi** é um dashboard moderno, interativo e responsivo para controle de despesas e finanças pessoais.
 
@@ -111,6 +111,14 @@ Como funciona:
 Arquivos principais: `src/services/driveBackupService.ts`, `src/services/localChangeTracker.ts`, `src/utils/backupConflict.ts`, `src/context/DriveSyncContext.tsx` e `src/components/DriveSyncCard.tsx`.
 
 ## Atualizações recentes
+
+### Sprint 4.14.0 - Edição de assinaturas recorrentes
+
+- Novo botão **Editar** em cada assinatura ativa ou pausada na seção **Assinaturas e recorrências** (Gestão). Assinaturas canceladas não podem ser editadas.
+- O modal permite alterar descrição, valor, categoria, forma de pagamento, conta ou cartão e data de fim. Tipo, frequência e data de início aparecem apenas para leitura; para mudar o calendário, cancele e crie outra assinatura.
+- A alteração vale a partir da próxima cobrança. Lançamentos já gerados não mudam e o cursor de geração não é reiniciado.
+- Ao salvar, a regra guarda só o cartão (forma "Cartão de crédito") ou só a conta (demais formas), removendo o campo oposto.
+- Validações em português: descrição, valor maior que zero, categoria, forma de pagamento, conta ou cartão (quando existirem cadastrados) e data de fim não anterior ao início. Lógica em `src/utils/recurrence.ts` (`validateRecurringEdit` e `buildRecurringEditPatch`), com testes.
 
 ### Sprint 4.13.0 - Assinaturas e transações recorrentes
 
